@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: transflow_app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./src:/app/src
+    depends_on:
+      - mongo
+      - redis
+      - rabbitmq
+    environment:
+      MONGO_URL: mongodb://mongo:27017/
+      REDIS_HOST: redis
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+  
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: transflow_consumer
+    depends_on:
+      - mongo
+      - redis
+      - rabbitmq
+    environment:
+      MONGO_URL: mongodb://mongo:27017/
+      REDIS_HOST: redis
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    command: python -m faststream run src.consumer:broker
+
+  mongo:
+    image: mongo:latest
+    container_name: transflow_mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:latest
+    container_name: transflow_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: transflow_rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672" 
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+
+volumes:
+  mongo_data:
+  redis_data:
